@@ -1,0 +1,45 @@
+# The one and only config. run.sh reads THIS — there is nothing else to configure.
+# Flag mapping: `name: value` -> --name value | `name: true` -> --name | `name: false` -> omitted.
+
+server:
+  image: myllmbox/muse-glimmer-15-30b-nvfp4-vllm:v1
+  cpuset: "5-9,15-19"                           # the GB10's 10 Cortex-X925 3.9GHz cores (0-4,10-14 are 2.8GHz A725)
+  model: meta-models/Muse-Glimmer-1.5-30B-NVFP4
+  drafter: meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant   # DFlash-2 5-layer block drafter (~1.9G), downloaded next to it
+  port: 8000
+  models_dir: ./models
+  cache_dir: ./cache                            # compile caches; deletable, the next boot rebuilds them
+
+env:
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+  PYTHONUNBUFFERED: "1"                         # load progress actually shows in ./view.sh
+  VLLM_CACHE_ROOT: /cache/vllm-cache
+  FLASHINFER_WORKSPACE_BASE: /cache/flashinfer-workspace
+  TRITON_CACHE_DIR: /cache/triton
+  TORCH_CUDA_ARCH_LIST: "12.1a"
+  FLASHINFER_CUDA_ARCH_LIST: "12.1a"
+  MALLOC_MMAP_THRESHOLD_: "65536"               # glibc returns big freed blocks to the OS at once
+  MALLOC_TRIM_THRESHOLD_: "131072"
+  VLLM_MAX_MEDIA_REQUEST_DECODE_BYTES: "0"      # lift vLLM's per-request video decode byte cap (long/high-res videos)
+  MBX_DFLASH_DRAFT_QUANT: "nvfp4"               # drafter linears in NVFP4 (Humming); draft-only, target verifies exact
+  MBX_DEPTH_MODE: "off"                         # draft depth policy: off = always 15 draft tokens
+
+vllm:
+  served-model-name: meta-models/Muse-Glimmer-1.5-30B-NVFP4
+  generation-config: auto
+  max-model-len: 1048576                        # native 1M window (lower it to free KV for more seats)
+  gpu-memory-utilization: 0.70                  # official Spark recipe value; leaves host memory free
+  kv-cache-dtype: bfloat16
+  max-num-seqs: 16
+  max-num-batched-tokens: 16384                 # prefill chunk size
+  limit-mm-per-prompt: '{"image": 1, "video": 1}'
+  async-scheduling: true
+  enable-prefix-caching: true
+  enable-prompt-tokens-details: true
+  disable-flashinfer-autotune: true             # faster boot; remove it for the best prefill
+  kernel-config: '{"linear_backend_per_quant": {"nvfp4_w4a16": "humming", "nvfp4_w4a4": "humming"}}'
+  enable-auto-tool-choice: true
+  tool-call-parser: muse_glimmer
+  reasoning-parser: muse_glimmer
+  speculative-config: '{"method":"dflash","model":"/models/Muse-Glimmer-1.5-30B-NVFP4-assistant","num_speculative_tokens":15,"rejection_sample_method":"block","draft_sample_method":"probabilistic","kv_cache_dtype":"bfloat16"}'
