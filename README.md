@@ -34,7 +34,8 @@ One DGX Spark, image v1, the shipped `recipe.yaml`:
 | thinking-on request (pasture + fish), c=1: thinking / answer / peak | 45 / 113 / 192 tok/s |
 | max context per request | 1,048,576 tokens |
 | KV pool | 3,859,642 tokens (3.68 × 1M-token requests) |
-| prefill, 128k-token prompt | 1,791 tok/s (73.4 s) |
+| prefill, cold prompt (`--prefill`, tok/s) | 1k 2,185 · 8k 2,642 · 16k 2,575 · 32k 2,439 · 64k 2,182 · 128k 1,791 (73.4 s) · 196k 1,523 · 262k 1,325 |
+| decode at 262k context | 19 tok/s |
 | first token, 1k prompt | 0.63 s |
 | same long prompt again (prefix cache) | 0.50 s first token at 128k (131,328 tokens cached) · 0.82 s at 256k (262,400 cached) |
 | code planted in a 30k context, read back | right from fresh and cached context (TTFT 12.5 s cold / 0.28 s warm; 30,720 tokens cached) |
@@ -48,8 +49,6 @@ Throughput, one request and concurrent streams (`--ab-quick`, thinking off, 20 s
 | structured (JSON) | 47 | 87 | 125 | 166 | 208 | 220 | 230 |
 | prose | 26 | 54 | 88 | 122 | 151 | 180 | 206 |
 
-Prefill, cold prompt (`--prefill`): 1k 2,185 · 8k 2,642 · 16k 2,575 · 32k 2,439 · 64k 2,182 · 128k 1,791 ·
-196k 1,523 · 262k 1,325 tok/s. Decode at 262k context: 19 tok/s.
 
 ## Tuning
 
